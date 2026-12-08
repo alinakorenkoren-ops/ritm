@@ -682,3 +682,22 @@ setInterval(syncAllData, 15000);
 setInterval(checkScheduledNotifications, 20000);
 initAuth();
 });
+window.addEventListener('load', function() {
+  var tLog = document.getElementById('tab-login');
+  var tReg = document.getElementById('tab-signup');
+  var form = document.getElementById('auth-form');
+  var btn = document.getElementById('auth-submit-btn');
+  if (tLog && tReg && btn) {
+    tLog.onclick = function() { tLog.classList.add('active'); tReg.classList.remove('active'); btn.textContent = 'Войти'; };
+    tReg.onclick = function() { tReg.classList.add('active'); tLog.classList.remove('active'); btn.textContent = 'Создать аккаунт'; };
+  }
+  if (form) {
+    form.onsubmit = function(e) {
+      e.preventDefault();
+      var em = document.getElementById('auth-email').value || 'user@ritm.app';
+      document.getElementById('auth-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      document.getElementById('profile-btn').textContent = em.charAt(0).toUpperCase();
+    };
+  }
+});
