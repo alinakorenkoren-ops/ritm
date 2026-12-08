@@ -1,14 +1,17 @@
 const SUPABASE_URL = 'https://jwlfhihfbyzbvmtdyvna.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_nBXtlb4l9LgQ3jemy9Ir4w_TEJT9Unj';
 
-const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-  auth: {
-    persistSession: true,
-    autoRefreshToken: true,
-    detectSessionInUrl: true,
-    storage: window.localStorage
+let sb = null;
+
+function refreshIcons() {
+  if (window.lucide && typeof window.lucide.createIcons === 'function') {
+    try {
+      window.lucide.createIcons();
+    } catch (err) {
+      console.warn('Lucide icons error:', err);
+    }
   }
-});
+}
 
 const STATE = {
   user: null,
@@ -72,6 +75,7 @@ function renderPetSVG(type, color, mood) {
 
   return '<svg viewBox="0 0 64 64" width="54" height="54">' + (ears[type] || ears.cat) + '<circle cx="32" cy="36" r="19" fill="' + c + '"/>' + cheeks + eyes + mouth + '</svg>';
 }
+
 function updatePet(mood, customText) {
   const card = document.getElementById('pet-card');
   const box = document.getElementById('pet-svg-box');
@@ -113,10 +117,12 @@ function setSyncStatus(online) {
   if (!btn) return;
   btn.innerHTML = '<i data-lucide="' + (online ? 'cloud' : 'cloud-off') + '"></i>';
   btn.style.color = online ? 'var(--accent)' : 'var(--danger)';
-  if (window.lucide) lucide.createIcons();
+  refreshIcons();
 }
 
 async function initAuth() {
+  if (!sb) return;
+
   const { data: { session } } = await sb.auth.getSession();
   if (session && session.user) {
     onUserSignedIn(session.user);
@@ -146,7 +152,7 @@ async function onUserSignedIn(user) {
 }
 
 async function syncAllData() {
-  if (!STATE.user) return;
+  if (!STATE.user || !sb) return;
   try {
     const uid = STATE.user.id;
     const [tRes, hRes, hlRes, fRes, jRes, sRes] = await Promise.all([
@@ -200,7 +206,7 @@ function renderAllViews() {
   renderStats();
   document.getElementById('journal-text').value = STATE.journal.content || '';
   document.querySelectorAll('.mood-btn').forEach(b => b.classList.toggle('active', b.dataset.mood === STATE.journal.mood));
-  if (window.lucide) lucide.createIcons();
+  refreshIcons();
 }
 
 function getTasksForDate(dateStr) {
@@ -208,7 +214,13 @@ function getTasksForDate(dateStr) {
 }
 
 function escapeHtml(str) {
-  return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  return String(str || '').replace(/[&<>"']/g, m => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  }[m]));
 }
 
 function renderTasks() {
@@ -249,18 +261,19 @@ function renderTasks() {
       '<button class="icon-btn" onclick="openEditTask(\'' + t.id + '\')" title="Изменить"><i data-lucide="pencil"></i></button>' +
     '</div>';
   }).join('');
-  if (window.lucide) lucide.createIcons();
+  refreshIcons();
 }
+
 async function toggleTask(id, nextState) {
   const item = STATE.tasks.find(t => String(t.id) === String(id));
   if (item) item.completed = nextState;
   renderTasks();
   updatePet(nextState ? 'praise' : 'sad');
-  await sb.from('tasks').update({ completed: nextState }).eq('id', id);
+  if (sb) await sb.from('tasks').update({ completed: nextState }).eq('id', id);
 }
 
 async function addQuickTask(title) {
-  if (!title.trim() || !STATE.user) return;
+  if (!title.trim() || !STATE.user || !sb) return;
   const payload = {
     user_id: STATE.user.id,
     title: title.trim(),
@@ -355,6 +368,7 @@ function renderHabits() {
 }
 
 window.toggleHabit = async function(habitId, ds) {
+  if (!STATE.user || !sb) return;
   const existing = STATE.habitLogs.find(l => String(l.habit_id) === String(habitId) && l.log_date === ds);
   if (existing) {
     STATE.habitLogs = STATE.habitLogs.filter(l => l !== existing);
@@ -417,8 +431,28 @@ function switchView(viewName) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('service-worker.js');
-  if (window.lucide) lucide.createIcons();
+  if (window.supabase && typeof window.supabase.createClient === 'function') {
+    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+        storage: window.localStorage
+      }
+    });
+  } else {
+    console.error('Supabase library is not loaded. Check the CDN script in index.html.');
+    const msg = document.getElementById('auth-message');
+    if (msg) msg.textContent = 'Не удалось загрузить Supabase. Проверьте подключение CDN.';
+  }
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('service-worker.js').catch(err => {
+      console.warn('Service worker registration failed:', err);
+    });
+  }
+
+  refreshIcons();
 
   let isSignup = false;
   document.getElementById('tab-login').onclick = () => {
@@ -439,8 +473,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const email = document.getElementById('auth-email').value.trim();
     const password = document.getElementById('auth-password').value;
     const msg = document.getElementById('auth-message');
+
+    if (!sb) {
+      msg.textContent = 'Supabase не инициализирован. Проверьте подключение CDN.';
+      return;
+    }
+
     msg.textContent = 'Подключаемся...';
-    const res = isSignup ? await sb.auth.signUp({ email, password }) : await sb.auth.signInWithPassword({ email, password });
+    const res = isSignup
+      ? await sb.auth.signUp({ email, password })
+      : await sb.auth.signInWithPassword({ email, password });
     msg.textContent = res.error ? res.error.message : (isSignup ? 'Готово! Проверьте почту или войдите.' : '');
   };
 
@@ -451,7 +493,10 @@ document.addEventListener('DOMContentLoaded', () => {
     b.onclick = () => document.querySelectorAll('.modal-overlay').forEach(m => m.classList.add('hidden'));
   });
 
-  document.getElementById('selected-date').onchange = (e) => { STATE.selectedDate = e.target.value; renderTasks(); };
+  document.getElementById('selected-date').onchange = (e) => {
+    STATE.selectedDate = e.target.value;
+    renderTasks();
+  };
 
   document.getElementById('quick-add-form').onsubmit = (e) => {
     e.preventDefault();
@@ -463,145 +508,206 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('open-task-modal-btn').onclick = () => {
     document.getElementById('task-form').reset();
     document.getElementById('task-id').value = '';
-document.getElementById('task-date').value = STATE.selectedDate;
-document.getElementById('delete-task-btn').classList.add('hidden');
-document.getElementById('task-modal').classList.remove('hidden');
-};
-document.getElementById('task-form').onsubmit = async (e) => {
-e.preventDefault();
-const id = document.getElementById('task-id').value;
-const payload = {
-user_id: STATE.user.id,
-title: document.getElementById('task-title').value.trim(),
-category: document.getElementById('task-category').value,
-priority: document.getElementById('task-priority').value,
-task_date: document.getElementById('task-date').value,
-end_date: document.getElementById('task-end-date').value || null,
-start_time: document.getElementById('task-time').value || null,
-duration_minutes: Number(document.getElementById('task-duration').value) || 30,
-recurrence: document.getElementById('task-repeat').value,
-notes: document.getElementById('task-notes').value
-};
-if (id) {
-await sb.from('tasks').update(payload).eq('id', id);
-} else {
-await sb.from('tasks').insert(payload);
-}
-document.getElementById('task-modal').classList.add('hidden');
-await syncAllData();
-};
-document.getElementById('delete-task-btn').onclick = async () => {
-const id = document.getElementById('task-id').value;
-if (id) await sb.from('tasks').delete().eq('id', id);
-document.getElementById('task-modal').classList.add('hidden');
-await syncAllData();
-};
-document.querySelectorAll('.filter-row .chip[data-filter]').forEach(c => {
-c.onclick = () => {
-document.querySelectorAll('.filter-row .chip[data-filter]').forEach(x => x.classList.remove('active'));
-c.classList.add('active');
-STATE.filter = c.dataset.filter;
-renderTasks();
-};
-});
-document.getElementById('rollover-btn').onclick = async () => {
-const tomorrow = new Date(STATE.selectedDate);
-tomorrow.setDate(tomorrow.getDate() + 1);
-const nextStr = tomorrow.toISOString().split('T')[0];
-const undone = getTasksForDate(STATE.selectedDate).filter(t => !t.completed);
-for (const t of undone) await sb.from('tasks').update({ task_date: nextStr }).eq('id', t.id);
-updatePet('sad', 'Ничего страшного! Перенесли на завтра — сделаем со свежими силами 💛');
-await syncAllData();
-};
-document.getElementById('habit-form').onsubmit = async (e) => {
-e.preventDefault();
-const inp = document.getElementById('habit-input');
-if (!inp.value.trim()) return;
-await sb.from('habits').insert({ user_id: STATE.user.id, title: inp.value.trim() });
-inp.value = '';
-await syncAllData();
-};
-document.getElementById('timer-start').onclick = () => {
-if (STATE.timer.running) return;
-STATE.timer.running = true;
-STATE.timer.interval = setInterval(() => {
-if (STATE.timer.seconds > 0) {
-STATE.timer.seconds--;
-updateTimerDisplay();
-} else {
-clearInterval(STATE.timer.interval);
-STATE.timer.running = false;
-sendPushNotification('Ритм — Фокус завершён!', 'Отличная сессия! Сделайте небольшой перерыв.');
-updatePet('praise', 'Невероятная концентрация! Ты молодец ✨');
-}
-}, 1000);
-};
-document.getElementById('timer-pause').onclick = () => { clearInterval(STATE.timer.interval); STATE.timer.running = false; };
-document.getElementById('timer-reset').onclick = () => {
-clearInterval(STATE.timer.interval);
-STATE.timer.running = false;
-STATE.timer.seconds = STATE.timer.initial;
-updateTimerDisplay();
-};
-document.querySelectorAll('.timer-presets .chip').forEach(b => {
-b.onclick = () => {
-document.querySelectorAll('.timer-presets .chip').forEach(x => x.classList.remove('active'));
-b.classList.add('active');
-STATE.timer.initial = Number(b.dataset.mins) * 60;
-STATE.timer.seconds = STATE.timer.initial;
-updateTimerDisplay();
-};
-});
-document.getElementById('save-journal-btn').onclick = async () => {
-const content = document.getElementById('journal-text').value;
-await sb.from('journal_entries').upsert({ user_id: STATE.user.id, entry_date: STATE.selectedDate, content: content, mood: STATE.journal.mood });
-updatePet('praise', 'Запись сохранена в дневник 🌿');
-};
-document.querySelectorAll('.mood-btn').forEach(b => {
-b.onclick = () => {
-STATE.journal.mood = b.dataset.mood;
-document.querySelectorAll('.mood-btn').forEach(x => x.classList.remove('active'));
-b.classList.add('active');
-};
-});
-document.getElementById('save-settings-btn').onclick = async () => {
-STATE.settings = Object.assign({}, STATE.settings, {
-pet_type: document.getElementById('set-pet-type').value,
-pet_name: document.getElementById('set-pet-name').value.trim() || 'Моти',
-pet_color: document.getElementById('set-pet-color').value,
-theme_mode: document.getElementById('set-theme-mode').value,
-bg_color: document.getElementById('set-bg-color').value,
-card_color: document.getElementById('set-card-color').value,
-accent_color: document.getElementById('set-accent-color').value
-});
-applyThemeSettings();
-updatePet('praise', 'Привет! Я ' + STATE.settings.pet_name + ' ✨');
-await sb.from('user_settings').upsert(Object.assign({ user_id: STATE.user.id }, STATE.settings));
-};
-document.getElementById('req-notif-btn').onclick = () => Notification.requestPermission();
-document.getElementById('test-notif-btn').onclick = () => setTimeout(() => sendPushNotification('Ритм — Тест', 'Уведомления работают отлично! ✨'), 5000);
-document.getElementById('export-json-btn').onclick = () => {
-const blob = new Blob([JSON.stringify({ tasks: STATE.tasks, habits: STATE.habits, settings: STATE.settings }, null, 2)], { type: 'application/json' });
-const a = document.createElement('a');
-a.href = URL.createObjectURL(blob);
-a.download = 'ritm-backup-' + STATE.selectedDate + '.json';
-a.click();
-};
-document.getElementById('logout-btn').onclick = () => sb.auth.signOut();
-document.getElementById('cal-prev').onclick = () => { STATE.calCursor.setMonth(STATE.calCursor.getMonth() - 1); renderCalendar(); };
-document.getElementById('cal-next').onclick = () => { STATE.calCursor.setMonth(STATE.calCursor.getMonth() + 1); renderCalendar(); };
-document.getElementById('cal-today').onclick = () => { STATE.calCursor = new Date(); renderCalendar(); };
-document.getElementById('cal-mode-month').onclick = () => { STATE.calMode = 'month'; renderCalendar(); };
-document.getElementById('cal-mode-3day').onclick = () => { STATE.calMode = '3day'; renderCalendar(); };
-document.getElementById('cal-mode-gantt').onclick = () => { STATE.calMode = 'gantt'; renderCalendar(); };
-document.addEventListener('keydown', (e) => {
-if (e.key.toLowerCase() === 'n' && !['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) {
-document.getElementById('open-task-modal-btn').click();
-}
-});
-window.addEventListener('online', syncAllData);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) syncAllData(); });
-setInterval(syncAllData, 15000);
-setInterval(checkScheduledNotifications, 20000);
-initAuth();
+    document.getElementById('task-date').value = STATE.selectedDate;
+    document.getElementById('delete-task-btn').classList.add('hidden');
+    document.getElementById('task-modal').classList.remove('hidden');
+  };
+
+  document.getElementById('task-form').onsubmit = async (e) => {
+    e.preventDefault();
+    if (!STATE.user || !sb) return;
+
+    const id = document.getElementById('task-id').value;
+    const payload = {
+      user_id: STATE.user.id,
+      title: document.getElementById('task-title').value.trim(),
+      category: document.getElementById('task-category').value,
+      priority: document.getElementById('task-priority').value,
+      task_date: document.getElementById('task-date').value,
+      end_date: document.getElementById('task-end-date').value || null,
+      start_time: document.getElementById('task-time').value || null,
+      duration_minutes: Number(document.getElementById('task-duration').value) || 30,
+      recurrence: document.getElementById('task-repeat').value,
+      notes: document.getElementById('task-notes').value
+    };
+
+    if (id) {
+      await sb.from('tasks').update(payload).eq('id', id);
+    } else {
+      await sb.from('tasks').insert(payload);
+    }
+
+    document.getElementById('task-modal').classList.add('hidden');
+    await syncAllData();
+  };
+
+  document.getElementById('delete-task-btn').onclick = async () => {
+    const id = document.getElementById('task-id').value;
+    if (id && sb) await sb.from('tasks').delete().eq('id', id);
+    document.getElementById('task-modal').classList.add('hidden');
+    await syncAllData();
+  };
+
+  document.querySelectorAll('.filter-row .chip[data-filter]').forEach(c => {
+    c.onclick = () => {
+      document.querySelectorAll('.filter-row .chip[data-filter]').forEach(x => x.classList.remove('active'));
+      c.classList.add('active');
+      STATE.filter = c.dataset.filter;
+      renderTasks();
+    };
+  });
+
+  document.getElementById('rollover-btn').onclick = async () => {
+    if (!sb) return;
+    const tomorrow = new Date(STATE.selectedDate);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const nextStr = tomorrow.toISOString().split('T')[0];
+    const undone = getTasksForDate(STATE.selectedDate).filter(t => !t.completed);
+    for (const t of undone) await sb.from('tasks').update({ task_date: nextStr }).eq('id', t.id);
+    updatePet('sad', 'Ничего страшного! Перенесли на завтра — сделаем со свежими силами 💛');
+    await syncAllData();
+  };
+
+  document.getElementById('habit-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const inp = document.getElementById('habit-input');
+    if (!inp.value.trim() || !STATE.user || !sb) return;
+    await sb.from('habits').insert({ user_id: STATE.user.id, title: inp.value.trim() });
+    inp.value = '';
+    await syncAllData();
+  };
+
+  document.getElementById('timer-start').onclick = () => {
+    if (STATE.timer.running) return;
+    STATE.timer.running = true;
+    STATE.timer.interval = setInterval(() => {
+      if (STATE.timer.seconds > 0) {
+        STATE.timer.seconds--;
+        updateTimerDisplay();
+      } else {
+        clearInterval(STATE.timer.interval);
+        STATE.timer.running = false;
+        sendPushNotification('Ритм — Фокус завершён!', 'Отличная сессия! Сделайте небольшой перерыв.');
+        updatePet('praise', 'Невероятная концентрация! Ты молодец ✨');
+      }
+    }, 1000);
+  };
+
+  document.getElementById('timer-pause').onclick = () => {
+    clearInterval(STATE.timer.interval);
+    STATE.timer.running = false;
+  };
+
+  document.getElementById('timer-reset').onclick = () => {
+    clearInterval(STATE.timer.interval);
+    STATE.timer.running = false;
+    STATE.timer.seconds = STATE.timer.initial;
+    updateTimerDisplay();
+  };
+
+  document.querySelectorAll('.timer-presets .chip').forEach(b => {
+    b.onclick = () => {
+      document.querySelectorAll('.timer-presets .chip').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      STATE.timer.initial = Number(b.dataset.mins) * 60;
+      STATE.timer.seconds = STATE.timer.initial;
+      updateTimerDisplay();
+    };
+  });
+
+  document.getElementById('save-journal-btn').onclick = async () => {
+    if (!STATE.user || !sb) return;
+    const content = document.getElementById('journal-text').value;
+    await sb.from('journal_entries').upsert({
+      user_id: STATE.user.id,
+      entry_date: STATE.selectedDate,
+      content: content,
+      mood: STATE.journal.mood
+    });
+    updatePet('praise', 'Запись сохранена в дневник 🌿');
+  };
+
+  document.querySelectorAll('.mood-btn').forEach(b => {
+    b.onclick = () => {
+      STATE.journal.mood = b.dataset.mood;
+      document.querySelectorAll('.mood-btn').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+    };
+  });
+
+  document.getElementById('save-settings-btn').onclick = async () => {
+    STATE.settings = Object.assign({}, STATE.settings, {
+      pet_type: document.getElementById('set-pet-type').value,
+      pet_name: document.getElementById('set-pet-name').value.trim() || 'Моти',
+      pet_color: document.getElementById('set-pet-color').value,
+      theme_mode: document.getElementById('set-theme-mode').value,
+      bg_color: document.getElementById('set-bg-color').value,
+      card_color: document.getElementById('set-card-color').value,
+      accent_color: document.getElementById('set-accent-color').value
+    });
+    applyThemeSettings();
+    updatePet('praise', 'Привет! Я ' + STATE.settings.pet_name + ' ✨');
+    if (STATE.user && sb) {
+      await sb.from('user_settings').upsert(Object.assign({ user_id: STATE.user.id }, STATE.settings));
+    }
+  };
+
+  document.getElementById('req-notif-btn').onclick = () => Notification.requestPermission();
+  document.getElementById('test-notif-btn').onclick = () => {
+    setTimeout(() => sendPushNotification('Ритм — Тест', 'Уведомления работают отлично! ✨'), 5000);
+  };
+
+  document.getElementById('export-json-btn').onclick = () => {
+    const blob = new Blob([JSON.stringify({ tasks: STATE.tasks, habits: STATE.habits, settings: STATE.settings }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'ritm-backup-' + STATE.selectedDate + '.json';
+    a.click();
+  };
+
+  document.getElementById('logout-btn').onclick = () => {
+    if (sb) sb.auth.signOut();
+  };
+
+  document.getElementById('cal-prev').onclick = () => {
+    STATE.calCursor.setMonth(STATE.calCursor.getMonth() - 1);
+    renderCalendar();
+  };
+  document.getElementById('cal-next').onclick = () => {
+    STATE.calCursor.setMonth(STATE.calCursor.getMonth() + 1);
+    renderCalendar();
+  };
+  document.getElementById('cal-today').onclick = () => {
+    STATE.calCursor = new Date();
+    renderCalendar();
+  };
+  document.getElementById('cal-mode-month').onclick = () => {
+    STATE.calMode = 'month';
+    renderCalendar();
+  };
+  document.getElementById('cal-mode-3day').onclick = () => {
+    STATE.calMode = '3day';
+    renderCalendar();
+  };
+  document.getElementById('cal-mode-gantt').onclick = () => {
+    STATE.calMode = 'gantt';
+    renderCalendar();
+  };
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key.toLowerCase() === 'n' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
+      document.getElementById('open-task-modal-btn').click();
+    }
+  });
+
+  window.addEventListener('online', syncAllData);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) syncAllData();
+  });
+
+  refreshIcons();
+  setInterval(syncAllData, 15000);
+  setInterval(checkScheduledNotifications, 20000);
+
+  if (sb) initAuth();
 });
