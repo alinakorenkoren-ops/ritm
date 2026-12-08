@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#2F5243" />
+  <title>Ритм — Личный ежедневник</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="preconnect" href="https://googleapis.com" />
+  <link rel="preconnect" href="https://gstatic.com" crossorigin />
+  <link href="https://googleapis.com" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://unpkg.com"></script>
+  <script src="https://jsdelivr.net"></script>
+</head>
+<body>
+  <div id="auth-screen" class="auth-overlay hidden">
+    <div class="auth-card">
+      <div class="brand-logo center">
+        <span class="logo-badge"><i data-lucide="waves"></i></span>
+        <span class="brand-title">Ритм</span>
+      </div>
+      <p class="auth-subtitle">Дела, привычки и время для себя — в одном месте.</p>
+      <div class="auth-tabs">
+        <button id="tab-login" class="auth-tab active" type="button">Вход</button>
+        <button id="tab-signup" class="auth-tab" type="button">Регистрация</button>
+      </div>
+      <form id="auth-form">
+        <label class="field-label">Электронная почта</label>
+        <input id="auth-email" type="email" class="input-field" placeholder="you@example.com" required />
+        <label class="field-label">Пароль</label>
+        <input id="auth-password" type="password" class="input-field" placeholder="Минимум 6 символов" required />
+        <button id="auth-submit-btn" type="submit" class="btn-primary full-width">Войти</button>
+      </form>
+      <p id="auth-message" class="auth-msg"></p>
+    </div>
+  </div>
+
+  <div id="app-shell" class="app-layout hidden">
+    <aside class="sidebar">
+      <div class="brand-logo">
+        <span class="logo-badge"><i data-lucide="waves"></i></span>
+        <span class="brand-title">Ритм</span>
+      </div>
+      <nav class="side-nav">
+        <button class="nav-item active" data-view="today"><i data-lucide="layout-grid"></i><span>Сегодня</span></button>
+        <button class="nav-item" data-view="calendar"><i data-lucide="calendar"></i><span>Календарь</span></button>
+        <button class="nav-item" data-view="habits"><i data-lucide="leaf"></i><span>Привычки</span></button>
+        <button class="nav-item" data-view="focus"><i data-lucide="sun"></i><span>Режим фокуса</span></button>
+        <button class="nav-item" data-view="stats"><i data-lucide="bar-chart-2"></i><span>Статистика</span></button>
+        <button class="nav-item" data-view="journal"><i data-lucide="book-open"></i><span>Дневник</span></button>
+        <button class="nav-item" data-view="settings"><i data-lucide="settings"></i><span>Настройки</span></button>
+      </nav>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div class="brand-logo mobile-only">
+          <span class="logo-badge"><i data-lucide="waves"></i></span>
+          <span class="brand-title">Ритм</span>
+        </div>
+        <div class="topbar-actions">
+          <button id="sync-status-btn" class="icon-btn" title="Синхронизация"><i data-lucide="cloud"></i></button>
+          <button id="bell-status-btn" class="icon-btn" title="Уведомления"><i data-lucide="bell"></i></button>
+          <button id="profile-btn" class="avatar-btn" title="Профиль">Я</button>
+        </div>
+      </header>
+
+      <section id="view-today" class="view-section active">
+        <div class="hero-row">
+          <div>
+            <div class="eyebrow">● ВАШ ЛИЧНЫЙ ПЛАН</div>
+            <h1 class="hero-title">Добрый день!</h1>
+            <p class="hero-sub">Дела, привычки и время для себя — в одном месте.</p>
+          </div>
+          <div id="pet-card" class="pet-card">
+            <div id="pet-svg-box" class="pet-avatar"></div>
+            <div class="pet-info">
+              <span id="pet-name-badge" class="pet-name">Моти</span>
+              <p id="pet-speech" class="pet-speech">Привет! С чего начнём этот день? ✨</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="date-action-bar">
+          <input id="selected-date" type="date" class="date-pill" />
+          <button id="open-task-modal-btn" class="btn-primary"><i data-lucide="plus"></i><span>Новая задача</span></button>
+        </div>
+
+        <div class="cards-grid-top">
+          <div class="progress-banner">
+            <div>
+              <div class="banner-tag"><i data-lucide="list-checks"></i> ПУЛЬС ДНЯ</div>
+              <h2>Ваш прогресс</h2>
+              <p id="progress-text">0 из 0 задач выполнено</p>
+              <button class="link-light" data-jump="stats">Смотреть статистику →</button>
+            </div>
+            <div class="ring-wrap">
+              <svg class="progress-ring" width="96" height="96">
+                <circle class="ring-bg" stroke-width="8" fill="transparent" r="40" cx="48" cy="48" />
+                <circle id="ring-circle" class="ring-fg" stroke-width="8" stroke-linecap="round" fill="transparent" r="40" cx="48" cy="48" />
+              </svg>
+              <span id="progress-percent" class="ring-label">0%</span>
+            </div>
+          </div>
+
+          <div id="focus-preview-card" class="focus-banner">
+            <div class="focus-overlay">
+              <div class="banner-tag"><i data-lucide="clock"></i> БЕЗ ОТВЛЕЧЕНИЙ</div>
+              <h2>Режим фокуса</h2>
+              <p>Время для самого важного.</p>
+              <button class="btn-glass" data-jump="focus">К таймеру ↗</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Задачи дня</h3>
+              <p class="muted">Что запланировано на выбранную дату</p>
+            </div>
+            <div class="streak-pill" id="streak-badge">Серия: 1 дн. 🔥</div>
+          </div>
+          <form id="quick-add-form" class="quick-add-row">
+            <input id="quick-task-input" type="text" class="input-field" placeholder="Быстро добавить задачу и нажать Enter..." />
+            <button type="submit" class="btn-secondary"><i data-lucide="plus"></i></button>
+          </form>
+          <div class="filter-row">
+            <button class="chip active" data-filter="all">Все <span id="count-all">0</span></button>
+            <button class="chip" data-filter="active">В плане</button>
+            <button class="chip" data-filter="done">Готово</button>
+            <button id="rollover-btn" class="chip outline">Перенести на завтра ↪</button>
+          </div>
+          <div id="task-list" class="task-list"></div>
+        </div>
+      </section>
+
+      <section id="view-calendar" class="view-section">
+        <div class="card">
+          <div class="card-header">
+            <h2 id="cal-month-title">Календарь</h2>
+            <div class="btn-group">
+              <button id="cal-mode-month" class="chip active">Месяц</button>
+              <button id="cal-mode-3day" class="chip">3 дня (часы)</button>
+              <button id="cal-mode-gantt" class="chip">Таймлайн</button>
+            </div>
+          </div>
+          <div class="cal-nav">
+            <button id="cal-prev" class="btn-secondary">← Назад</button>
+            <button id="cal-today" class="btn-secondary">Сегодня</button>
+            <button id="cal-next" class="btn-secondary">Вперёд →</button>
+          </div>
+          <div id="calendar-container"></div>
+        </div>
+      </section>
+
+      <section id="view-habits" class="view-section">
+        <div class="card">
+          <h2>Трекер привычек</h2>
+          <p class="muted">Отмечайте регулярные шаги каждый день недели</p>
+          <form id="habit-form" class="quick-add-row">
+            <input id="habit-input" type="text" class="input-field" placeholder="Новая привычка (например: Вода 2л, Чтение)..." />
+            <button type="submit" class="btn-primary">Добавить</button>
+          </form>
+          <div id="habits-table" class="habits-grid"></div>
+        </div>
+      </section>
+
+      <section id="view-focus" class="view-section">
+        <div id="focus-stage" class="focus-stage">
+          <div class="focus-stage-inner">
+            <span class="banner-tag">ГЛУБОКАЯ КОНЦЕНТРАЦИЯ</span>
+            <div id="timer-display" class="timer-digits">25:00</div>
+            <div class="timer-controls">
+              <button id="timer-start" class="btn-primary">Старт</button>
+              <button id="timer-pause" class="btn-glass">Пауза</button>
+              <button id="timer-reset" class="btn-glass">Сброс</button>
+            </div>
+            <div class="timer-presets">
+              <button class="chip" data-mins="15">15 мин</button>
+              <button class="chip active" data-mins="25">25 мин</button>
+              <button class="chip" data-mins="45">45 мин</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-stats" class="view-section">
+        <div class="card">
+          <h2>Статистика прогресса</h2>
+          <p class="muted">Выполненные задачи и минуты фокуса</p>
+          <div id="stats-summary" class="stats-cards"></div>
+          <div id="stats-bars" class="stats-bars"></div>
+        </div>
+      </section>
+
+      <section id="view-journal" class="view-section">
+        <div class="card">
+          <h2>Мысли дня и итоги</h2>
+          <p class="muted">Заметки к выбранной дате</p>
+          <div class="mood-row" id="mood-picker">
+            <button type="button" class="mood-btn" data-mood="happy">😊</button>
+            <button type="button" class="mood-btn active" data-mood="calm">🌿</button>
+            <button type="button" class="mood-btn" data-mood="neutral">😐</button>
+            <button type="button" class="mood-btn" data-mood="tired">😔</button>

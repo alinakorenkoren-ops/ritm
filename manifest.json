@@ -1,0 +1,17 @@
+{
+  "name": "Ритм — Личный ежедневник",
+  "short_name": "Ритм",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#F4F3EF",
+  "theme_color": "#2F5243",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='44' fill='%232F5243'/%3E%3Cpath d='M42 78c18-14 36-14 54 0s36 14 54 0M42 104c18-14 36-14 54 0s36 14 54 0M42 130c18-14 36-14 54 0s36 14 54 0' stroke='%23F4F3EF' stroke-width='12' stroke-linecap='round' fill='none'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
