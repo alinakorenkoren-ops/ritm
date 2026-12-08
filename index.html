@@ -6,15 +6,17 @@
   <meta name="theme-color" content="#2F5243" />
   <title>Ритм — Личный ежедневник</title>
   <link rel="manifest" href="manifest.json" />
-  <link rel="preconnect" href="https://googleapis.com" />
-  <link rel="preconnect" href="https://gstatic.com" crossorigin />
-  <link href="https://googleapis.com" rel="stylesheet" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
-  <script src="https://unpkg.com/lucide@latest"></script>
-  <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
-  <div id="auth-screen" class="auth-overlay">
+
+  <!-- ============ ЭКРАН АВТОРИЗАЦИИ ============ -->
+  <div id="auth-screen" class="auth-overlay hidden">
     <div class="auth-card">
       <div class="brand-logo center">
         <span class="logo-badge"><i data-lucide="waves"></i></span>
@@ -36,6 +38,7 @@
     </div>
   </div>
 
+  <!-- ============ ОБОЛОЧКА ПРИЛОЖЕНИЯ ============ -->
   <div id="app-shell" class="app-layout hidden">
     <aside class="sidebar">
       <div class="brand-logo">
@@ -62,10 +65,12 @@
         <div class="topbar-actions">
           <button id="sync-status-btn" class="icon-btn" title="Синхронизация"><i data-lucide="cloud"></i></button>
           <button id="bell-status-btn" class="icon-btn" title="Уведомления"><i data-lucide="bell"></i></button>
+          <button id="more-menu-btn" class="icon-btn" title="Ещё"><i data-lucide="menu"></i></button>
           <button id="profile-btn" class="avatar-btn" title="Профиль">Я</button>
         </div>
       </header>
 
+      <!-- ---------- СЕГОДНЯ ---------- -->
       <section id="view-today" class="view-section active">
         <div class="hero-row">
           <div>
@@ -136,6 +141,7 @@
         </div>
       </section>
 
+      <!-- ---------- КАЛЕНДАРЬ ---------- -->
       <section id="view-calendar" class="view-section">
         <div class="card">
           <div class="card-header">
@@ -155,6 +161,7 @@
         </div>
       </section>
 
+      <!-- ---------- ПРИВЫЧКИ ---------- -->
       <section id="view-habits" class="view-section">
         <div class="card">
           <h2>Трекер привычек</h2>
@@ -167,6 +174,7 @@
         </div>
       </section>
 
+      <!-- ---------- ФОКУС ---------- -->
       <section id="view-focus" class="view-section">
         <div id="focus-stage" class="focus-stage">
           <div class="focus-stage-inner">
@@ -186,6 +194,7 @@
         </div>
       </section>
 
+      <!-- ---------- СТАТИСТИКА ---------- -->
       <section id="view-stats" class="view-section">
         <div class="card">
           <h2>Статистика прогресса</h2>
@@ -195,6 +204,7 @@
         </div>
       </section>
 
+      <!-- ---------- ДНЕВНИК ---------- -->
       <section id="view-journal" class="view-section">
         <div class="card">
           <h2>Мысли дня и итоги</h2>
@@ -204,3 +214,178 @@
             <button type="button" class="mood-btn active" data-mood="calm">🌿</button>
             <button type="button" class="mood-btn" data-mood="neutral">😐</button>
             <button type="button" class="mood-btn" data-mood="tired">😔</button>
+          </div>
+          <textarea id="journal-text" class="textarea-field" rows="8" placeholder="Что важного произошло сегодня? Что получилось, а что — нет?"></textarea>
+          <button id="save-journal-btn" class="btn-primary" style="margin-top:12px;">Сохранить запись</button>
+        </div>
+      </section>
+
+      <!-- ---------- НАСТРОЙКИ ---------- -->
+      <section id="view-settings" class="view-section">
+        <div class="card">
+          <h2>Настройки</h2>
+          <p class="muted">Питомец, тема и данные</p>
+
+          <div class="settings-grid">
+            <div>
+              <label class="field-label">Тип питомца</label>
+              <select id="set-pet-type" class="input-field">
+                <option value="cat">Кот</option>
+                <option value="dog">Собака</option>
+                <option value="owl">Сова</option>
+                <option value="fox">Лиса</option>
+                <option value="rabbit">Кролик</option>
+                <option value="panda">Панда</option>
+                <option value="raccoon">Енот</option>
+                <option value="capybara">Капибара</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label">Имя питомца</label>
+              <input id="set-pet-name" type="text" class="input-field" placeholder="Моти" />
+            </div>
+            <div>
+              <label class="field-label">Цвет питомца</label>
+              <input id="set-pet-color" type="color" class="color-input" />
+            </div>
+            <div>
+              <label class="field-label">Тема</label>
+              <select id="set-theme-mode" class="input-field">
+                <option value="light">Светлая</option>
+                <option value="dark">Тёмная</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label">Фон (светлая тема)</label>
+              <input id="set-bg-color" type="color" class="color-input" />
+            </div>
+            <div>
+              <label class="field-label">Цвет карточек</label>
+              <input id="set-card-color" type="color" class="color-input" />
+            </div>
+            <div>
+              <label class="field-label">Акцентный цвет</label>
+              <input id="set-accent-color" type="color" class="color-input" />
+            </div>
+          </div>
+
+          <button id="save-settings-btn" class="btn-primary" style="margin-top:16px;">Сохранить настройки</button>
+        </div>
+
+        <div class="card">
+          <h2>Уведомления</h2>
+          <p class="muted">Напоминания о задачах и фокус-сессиях</p>
+          <div class="btn-group wrap" style="margin-top:10px;">
+            <button id="req-notif-btn" class="btn-secondary">Разрешить уведомления</button>
+            <button id="test-notif-btn" class="btn-secondary">Тест через 5 сек</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Данные</h2>
+          <p class="muted">Экспорт и выход из аккаунта</p>
+          <div class="btn-group wrap" style="margin-top:10px;">
+            <button id="export-json-btn" class="btn-secondary">Скачать JSON-бэкап</button>
+            <button id="logout-btn" class="btn-danger">Выйти</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ---------- НИЖНЯЯ НАВИГАЦИЯ (моб.) ---------- -->
+    <nav class="bottom-nav">
+      <button class="bnav-item nav-item active" data-view="today"><i data-lucide="layout-grid"></i><span>Сегодня</span></button>
+      <button class="bnav-item nav-item" data-view="calendar"><i data-lucide="calendar"></i><span>Календарь</span></button>
+      <button class="bnav-item nav-item" data-view="habits"><i data-lucide="leaf"></i><span>Привычки</span></button>
+      <button class="bnav-item nav-item" data-view="focus"><i data-lucide="sun"></i><span>Фокус</span></button>
+      <button class="bnav-item nav-item" data-view="settings"><i data-lucide="settings"></i><span>Ещё</span></button>
+    </nav>
+  </div>
+
+  <!-- ============ МОДАЛКА: ЗАДАЧА ============ -->
+  <div id="task-modal" class="modal-overlay modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Задача</h3>
+        <button type="button" class="icon-btn close-modal"><i data-lucide="x"></i></button>
+      </div>
+      <form id="task-form">
+        <input id="task-id" type="hidden" />
+        <label class="field-label">Название</label>
+        <input id="task-title" type="text" class="input-field" required />
+        <div class="two-col">
+          <div>
+            <label class="field-label">Категория</label>
+            <select id="task-category" class="input-field">
+              <option value="Личное">Личное</option>
+              <option value="Работа">Работа</option>
+              <option value="Здоровье">Здоровье</option>
+              <option value="Семья">Семья</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">Приоритет</label>
+            <select id="task-priority" class="input-field">
+              <option value="low">Низкий</option>
+              <option value="medium" selected>Средний</option>
+              <option value="high">Высокий</option>
+            </select>
+          </div>
+        </div>
+        <div class="two-col">
+          <div>
+            <label class="field-label">Дата</label>
+            <input id="task-date" type="date" class="input-field" />
+          </div>
+          <div>
+            <label class="field-label">До (опц.)</label>
+            <input id="task-end-date" type="date" class="input-field" />
+          </div>
+        </div>
+        <div class="two-col">
+          <div>
+            <label class="field-label">Время (опц.)</label>
+            <input id="task-time" type="time" class="input-field" />
+          </div>
+          <div>
+            <label class="field-label">Длительность, мин</label>
+            <input id="task-duration" type="number" class="input-field" value="30" min="5" />
+          </div>
+        </div>
+        <label class="field-label">Повтор</label>
+        <select id="task-repeat" class="input-field">
+          <option value="none">Не повторять</option>
+          <option value="daily">Ежедневно</option>
+          <option value="weekly">Еженедельно</option>
+          <option value="monthly">Ежемесячно</option>
+        </select>
+        <label class="field-label">Заметки</label>
+        <textarea id="task-notes" class="textarea-field" rows="3" placeholder="Детали, ссылки, напоминания…"></textarea>
+
+        <div class="modal-footer">
+          <button type="button" id="delete-task-btn" class="btn-danger hidden">Удалить</button>
+          <button type="submit" class="btn-primary">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============ МОДАЛКА: ЕЩЁ ============ -->
+  <div id="more-sheet" class="modal-overlay modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Ещё</h3>
+        <button type="button" class="icon-btn close-modal"><i data-lucide="x"></i></button>
+      </div>
+      <div class="more-links">
+        <button class="btn-secondary" data-view="stats">Статистика</button>
+        <button class="btn-secondary" data-view="journal">Дневник</button>
+        <button class="btn-secondary" data-view="settings">Настройки</button>
+        <button id="logout-btn-2" class="btn-danger">Выйти из аккаунта</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
