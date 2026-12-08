@@ -468,6 +468,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('auth-submit-btn').textContent = 'Создать аккаунт';
   };
 
+  // ИСПРАВЛЕННЫЙ БЛОК АВТОРИЗАЦИИ
   document.getElementById('auth-form').onsubmit = async (e) => {
     e.preventDefault();
     const email = document.getElementById('auth-email').value.trim();
@@ -475,15 +476,38 @@ document.addEventListener('DOMContentLoaded', () => {
     const msg = document.getElementById('auth-message');
 
     if (!sb) {
-      msg.textContent = 'Supabase не инициализирован. Проверьте подключение CDN.';
+      msg.style.color = 'red';
+      msg.textContent = 'Ошибка: Библиотека Supabase не загрузилась.';
       return;
     }
 
+    msg.style.color = 'var(--accent)';
     msg.textContent = 'Подключаемся...';
-    const res = isSignup
-      ? await sb.auth.signUp({ email, password })
-      : await sb.auth.signInWithPassword({ email, password });
-    msg.textContent = res.error ? res.error.message : (isSignup ? 'Готово! Проверьте почту или войдите.' : '');
+    
+    const redirectUrl = window.location.origin; 
+
+    try {
+      let res;
+      if (isSignup) {
+        res = await sb.auth.signUp({ 
+          email, 
+          password, 
+          options: { emailRedirectTo: redirectUrl } 
+        });
+      } else {
+        res = await sb.auth.signInWithPassword({ email, password });
+      }
+
+      if (res.error) throw res.error;
+      
+      msg.style.color = 'green';
+      msg.textContent = isSignup ? 'Готово! Проверьте почту и перейдите по ссылке из письма.' : 'Успешный вход!';
+      
+    } catch (err) {
+      console.error("Auth Error:", err);
+      msg.style.color = 'red';
+      msg.textContent = 'Ошибка: ' + (err.message || 'Неизвестная ошибка');
+    }
   };
 
   document.querySelectorAll('[data-view]').forEach(btn => { btn.onclick = () => switchView(btn.dataset.view); });
